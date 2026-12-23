@@ -90,6 +90,22 @@ function M.box(m: doc.Mark): (number, number, number, number)
     return math.min(m.x1, m.x2), math.min(m.y1, m.y2), math.abs(m.x2 - m.x1), math.abs(m.y2 - m.y1)
 end
 
+-- What it is sized by, each { x, y, the coordinate each way it moves }: an
+-- arrow's ends, a frame's corners. The others are sized by their size.
+export type Handle = { x: number, y: number, xs: string, ys: string }
+function M.handles(m: doc.Mark): { Handle }
+    if m.kind == "arrow" then
+        return { { x = m.x1, y = m.y1, xs = "x1", ys = "y1" }, { x = m.x2, y = m.y2, xs = "x2", ys = "y2" } }
+    elseif m.kind == "rect" or m.kind == "blur" or m.kind == "redact" then
+        local out = {}
+        for _, xs in { "x1", "x2" } do
+            for _, ys in { "y1", "y2" } do table.insert(out, { x = (m :: any)[xs], y = (m :: any)[ys], xs = xs, ys = ys }) end
+        end
+        return out
+    end
+    return {}
+end
+
 -- Whether a press at x, y takes it; `reach` is how near is enough.
 function M.hit(m: doc.Mark, x: number, y: number, reach: number): boolean
     local function near(x1: number, y1: number, x2: number, y2: number, within: number): boolean

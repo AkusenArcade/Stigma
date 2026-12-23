@@ -114,11 +114,12 @@ end
 -- A drag of a mark: shown as it goes, one step to undo when it ends.
 local held: State? = nil
 function M.hold() held = now() end
-function M.move_held(id: number, dx: number, dy: number)
+-- `change` from the mark as it was when it was taken.
+function M.change_held(id: number, change: (Mark) -> Mark)
     local from = held
     if not from then return end
     local marks = {}
-    for i, m in from.marks do marks[i] = if m.id == id then M.moved(m, dx, dy) else m end
+    for i, m in from.marks do marks[i] = if m.id == id then change(m) else m end
     M.state.value = { marks = marks, crop = from.crop }
 end
 function M.release()

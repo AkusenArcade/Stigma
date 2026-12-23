@@ -13,13 +13,13 @@ Bioma's screenshot notification opens it with **Edit**. By hand:
 stigma <file>
 ```
 
-Needs a `genoma` with `g.render` (after 0.1.49).
+Needs `genoma` 0.1.50 (`g.render`) and `wl-clipboard`.
 
 ## Use
 
 | | |
 |---|---|
-| V | select a mark: drag moves it, a colour or a size changes it, Delete removes it |
+| V | select a mark: drag moves it, its handles size it, a colour or a size changes it, Delete removes it; two clicks on a text write it again |
 | C | crop: drag the part to keep (Ctrl+Z brings the rest back) |
 | A, R, P, H | arrow, rectangle, pen, highlighter |
 | T, N | text (Enter ends it), numbered steps |
@@ -29,5 +29,9 @@ Needs a `genoma` with `g.render` (after 0.1.49).
 | Ctrl+C | copy the picture |
 | Ctrl+Z, Ctrl+Shift+Z | undo, redo |
 | Wheel, 0 | zoom at the pointer, the whole picture again |
+
+The round button with the flower opens the settings: the window closed by
+itself once the picture is copied, or saved. The tool, the colour and the
+size last used are there the next time.
 
 Blurred text can sometimes be read back. To hide something, redact it.

@@ -5,14 +5,16 @@ local g = require("@genoma")
 local look = require("ui/look")
 local doc = require("core/doc")
 local marks = require("ui/marks")
+local config = require("core/config")
 
 local M = {}
 
-M.tool = g.signal("arrow")
-M.colour = g.signal("red")
-M.size = g.signal(2)
--- The text being typed: where, and what so far.
-M.typing = g.signal(nil :: { x: number, y: number }?)
+M.tool = g.signal(g.untracked(function() return config.get("tool") end))
+M.colour = g.signal(g.untracked(function() return config.get("colour") end))
+M.size = g.signal(g.untracked(function() return config.get("size") end))
+-- The text being typed: where, what so far, and whose it is when one
+-- already there is written again.
+M.typing = g.signal(nil :: { x: number, y: number, id: number? }?)
 local typed = g.signal("")
 
 local picture: any = nil
@@ -26,7 +28,7 @@ local choosing = g.signal(nil :: doc.Crop?)
 local EDGE = 24
 -- The tools' cell and its margins, under the picture.
 -- In a narrow window (a tile) they stand in two rows.
-function M.narrow(): boolean return area.value.w < 690 end
+function M.narrow(): boolean return area.value.w < 790 end
 function M.foot(): number return if M.narrow() then 106 else 72 end
 M.HEAD = 64
 
@@ -89,6 +91,7 @@ end
 function M.choose_tool(name: string)
     M.finish_text()
     M.tool.value = name
+    config.set("tool", name)
     if name ~= "select" then doc.selected.value = 0 end
 end
 -- A colour or a size chosen is the selected mark's too.
@@ -103,10 +106,12 @@ local function apply(key: string, value: any)
 end
 function M.choose_colour(key: string)
     M.colour.value = key
+    config.set("colour", key)
     apply("colour", key)
 end
 function M.choose_size(n: number)
     M.size.value = n
+    config.set("size", n)
     apply("size", n)
 end
 
@@ -116,6 +121,21 @@ function M.finish_text()
     local text = g.untracked(function() return typed.value end)
     M.typing.value = nil
     typed.value = ""
+    local id = at.id
+    if id then
+        local was = g.untracked(function() return doc.find(id) end)
+        if not was or was.text == text then return end
+        if string.match(text, "%S") then
+            doc.change(id, function(m)
+                local out = table.clone(m)
+                out.text = text
+                return out
+            end)
+        else
+            doc.remove(id)
+        end
+        return
+    end
     if string.match(text, "%S") then
         doc.add({
             id = doc.new_id(), kind = "text", x1 = at.x, y1 = at.y, x2 = at.x, y2 = at.y, text = text,
@@ -130,11 +150,33 @@ function M.drop_text(): boolean
     return true
 end
 
+-- The colour and the size of the mark taken, shown as the ones in use.
+local function take(m: doc.Mark)
+    doc.selected.value = m.id
+    M.colour.value = m.colour
+    M.size.value = m.size
+end
+local function write_again(m: doc.Mark)
+    take(m)
+    typed.value = m.text or ""
+    M.typing.value = { x = m.x1, y = m.y1, id = m.id }
+end
+-- The mark under a point, the nearest the eye first.
+local function under(px: number, py: number): doc.Mark?
+    local reach = 6 / g.untracked(M.scale)
+    local list = g.untracked(function() return doc.state.value.marks end)
+    for i = #list, 1, -1 do
+        if marks.hit(list[i], px, py, reach) then return list[i] end
+    end
+    return nil
+end
+
 -- ---- The hand ---------------------------------------------------------------
 
 local from: { x: number, y: number }? = nil
 local grabbed: { x: number, y: number, pan: { x: number, y: number } }? = nil
 local moving = 0
+local sizing: marks.Handle? = nil
 
 function M.press(x: number, y: number)
     local tool = g.untracked(function() return M.tool.value end)
@@ -144,17 +186,29 @@ function M.press(x: number, y: number)
         return
     end
     if tool == "select" then
-        local reach = 6 / g.untracked(M.scale)
         moving = 0
-        local list = g.untracked(function() return doc.state.value.marks end)
-        for i = #list, 1, -1 do
-            if marks.hit(list[i], px, py, reach) then
-                moving = list[i].id
-                break
+        sizing = nil
+        from = { x = px, y = py }
+        -- A handle of the one selected goes before what is under it.
+        local now = g.untracked(function() return doc.find(doc.selected.value) end)
+        if now then
+            local near = 11 / g.untracked(M.scale)
+            for _, h in marks.handles(now) do
+                if math.abs(h.x - px) <= near and math.abs(h.y - py) <= near then
+                    sizing = h
+                    moving = now.id
+                    doc.hold()
+                    return
+                end
             end
         end
-        doc.selected.value = moving
-        from = { x = px, y = py }
+        local m = under(px, py)
+        if m then
+            moving = m.id
+            take(m)
+        else
+            doc.selected.value = 0
+        end
         if moving ~= 0 then doc.hold() end
         return
     end
@@ -166,8 +220,14 @@ function M.press(x: number, y: number)
     from = { x = px, y = py }
     local colour, size = g.untracked(function() return M.colour.value end), g.untracked(function() return M.size.value end)
     if tool == "text" then
-        M.typing.value = { x = px, y = py - marks.letter(size) * 0.7 }
         from = nil
+        -- On a text already there, that one is written again.
+        local m = under(px, py)
+        if m and m.kind == "text" then
+            write_again(m)
+            return
+        end
+        M.typing.value = { x = px, y = py - marks.letter(size) * 0.7 }
     elseif tool == "step" then
         doc.add({ id = doc.new_id(), kind = "step", x1 = px, y1 = py, x2 = px, y2 = py, number = doc.next_step(), colour = colour, size = size })
         from = nil
@@ -184,7 +244,17 @@ function M.drag(x: number, y: number)
     if not start then return end
     local px, py = to_picture(x, y)
     if moving ~= 0 then
-        doc.move_held(moving, px - start.x, py - start.y)
+        local h = sizing
+        if h then
+            local ix, iy = inside(px, py)
+            doc.change_held(moving, function(m)
+                local out = table.clone(m) :: any
+                out[h.xs], out[h.ys] = ix, iy
+                return out
+            end)
+        else
+            doc.change_held(moving, function(m) return doc.moved(m, px - start.x, py - start.y) end)
+        end
         return
     end
     px, py = inside(px, py)
@@ -209,6 +279,7 @@ end
 function M.release()
     if moving ~= 0 then doc.release() end
     moving = 0
+    sizing = nil
     from = nil
     local c = g.untracked(function() return choosing.value end)
     if c then
@@ -224,6 +295,13 @@ function M.release()
     doc.drawing.value = nil
     -- A press that went nowhere leaves nothing behind (a pen's is a dot).
     if m and (m.points or math.abs(m.x2 - m.x1) + math.abs(m.y2 - m.y1) >= 4) then doc.add(m) end
+end
+
+-- Pressed twice on a text, selecting: written again.
+function M.twice(x: number, y: number)
+    if g.untracked(function() return M.tool.value end) ~= "select" then return end
+    local m = under(to_picture(x, y))
+    if m and m.kind == "text" then write_again(m) end
 end
 
 -- ---- Drawn ------------------------------------------------------------------
@@ -247,7 +325,15 @@ local function drawn(state: () -> doc.State, scale: () -> number, live: boolean)
             attach = "corner",
             items = function() return state().marks end,
             key = function(m: doc.Mark) return m.id end,
-            row = function(item: () -> doc.Mark) return marks.draw(g.untracked(item).kind, item, scale) end,
+            row = function(item: () -> doc.Mark)
+                return g.box {
+                    overlay = true,
+                    attach = "corner",
+                    -- The one being written again is in the field.
+                    opacity = function() local t = M.typing.value return if t and t.id == item().id then 0 else 1 end,
+                    marks.draw(g.untracked(item).kind, item, scale),
+                }
+            end,
         })
         for _, kind in { "arrow", "rect", "pen", "marker", "blur", "redact" } do
             table.insert(node, g.box {
@@ -295,6 +381,31 @@ local function outline(rect: () -> doc.Crop?, id: string): any
         rim_top = look.primary,
         rim_bottom = look.primary,
         stroke = 1.5,
+    }
+end
+
+-- One of the selected mark's handles: seen on any picture, as big whatever
+-- the zoom.
+local function handle(i: number): any
+    local function h(): marks.Handle?
+        local m = doc.find(doc.selected.value)
+        return if m then marks.handles(m)[i] else nil
+    end
+    local SIDE = 12
+    return g.capsule {
+        id = "handle-" .. i,
+        overlay = true,
+        attach = "corner",
+        present = function() return h() ~= nil end,
+        offset_x = function() local at = h() return if at then (at.x - M.kept().x) * M.scale() - SIDE / 2 else 0 end,
+        offset_y = function() local at = h() return if at then (at.y - M.kept().y) * M.scale() - SIDE / 2 else 0 end,
+        width = SIDE,
+        height = SIDE,
+        radius = look.round(SIDE / 2),
+        fill = look.background,
+        rim_top = look.primary,
+        rim_bottom = look.primary,
+        stroke = 2,
     }
 end
 
@@ -347,6 +458,9 @@ function M.new(): any
         on_release = function()
             if grabbed then grabbed = nil else M.release() end
         end,
+        on_click = function(button: number, x: number, y: number, count: number)
+            if button == 272 and count == 2 then M.twice(x, y) end
+        end,
         on_wheel = function(dx: number, dy: number, steps: boolean): boolean?
             if steps then
                 if dy ~= 0 then M.zoom_by(if dy > 0 then 1 / 1.2 else 1.2, pointer.x, pointer.y) end
@@ -371,11 +485,12 @@ function M.new(): any
             outline(function() return choosing.value end, "choosing"),
             outline(function()
                 local m = doc.find(doc.selected.value)
-                if not m then return nil end
+                if not m or M.typing.value or #marks.handles(m) > 0 then return nil end
                 local x, y, w, h = marks.box(m)
                 local by = marks.line(m.size) + 3 / M.scale()
                 return { x = x - by, y = y - by, w = w + by * 2, h = h + by * 2 }
             end, "selected"),
+            handle(1), handle(2), handle(3), handle(4),
             g.box {
                 overlay = true,
                 attach = "corner",

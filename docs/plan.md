@@ -28,5 +28,9 @@ Decided with Akusen on 2026-12-23. The suite's screenshot editor
 1. **The editor**: every tool, saving, copying. *Built 2026-12-23.* Tried
    with a synthetic pointer and keyboard in a headless Stroma.
 2. **Bioma**: the notification's Edit action. *Built 2026-12-23.*
-3. **Later**: a settings cell, corner handles on a selected mark, a text
-   edited again, AUR packaging (after a Genoma release with `g.render`).
+3. **Comfort**: handles on arrows and frames, a text written again (two
+   clicks), the settings cell (close once copied, close once saved; both
+   off), the tool, colour and size kept; a copy that outlives the window
+   (wl-copy). *Built 2026-12-23*, tried as phase 1.
+4. **Packaging**: `packaging/aur/PKGBUILD` ready; it waits for Akusen's try
+   and a Genoma release with `g.render` (0.1.50).

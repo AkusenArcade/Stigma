@@ -8,6 +8,8 @@ local look = require("ui/look")
 local doc = require("core/doc")
 local canvas = require("ui/canvas")
 local tools = require("ui/tools")
+local settings = require("ui/settings")
+local config = require("core/config")
 local clipboard = require("@genoma/clipboard")
 
 local source = g.env("STIGMA_OPEN") or ""
@@ -34,6 +36,10 @@ local function target_path(): string
 end
 
 local function ready(): boolean return g.untracked(function() return picture.width > 0 end) end
+local function leave()
+    config.flush()
+    g.quit()
+end
 local function save()
     if not ready() then return end
     local path = target_path()
@@ -44,6 +50,7 @@ local function save()
         end
         doc.mark_saved(state)
         tools.say("Saved as " .. (string.match(path, "[^/]*$") or path))
+        if g.untracked(function() return config.get("close_saved") end) and doc.is_saved() then leave() end
     end)
 end
 -- Private to the user, and gone with the session.
@@ -51,11 +58,24 @@ local copied = (g.env("XDG_RUNTIME_DIR") or "/tmp") .. "/stigma-copy-" .. string
 local function copy()
     if not ready() then return end
     canvas.render(copied, function(e: string?)
-        if not e then
-            local ok, why = pcall(function() clipboard:set("image/png", copied) end)
-            if not ok then e = tostring(why) end
+        if e then
+            tools.say("Not copied: " .. e)
+            return
         end
-        tools.say(if e then "Not copied: " .. e else "Picture copied")
+        -- By wl-copy, which goes on offering it once this window is gone:
+        -- a copy of the window's own went with it.
+        g.process {
+            command = { "sh", "-c", 'setsid wl-copy --type image/png < "$1"', "copy", copied },
+            on_exit = function(code: number)
+                if code ~= 0 then
+                    local ok = pcall(function() clipboard:set("image/png", copied) end)
+                    tools.say(if ok then "Picture copied, while this window is open" else "Not copied")
+                    return
+                end
+                tools.say("Picture copied")
+                if g.untracked(function() return config.get("close_copied") end) then leave() end
+            end,
+        }
     end)
 end
 
@@ -72,6 +92,10 @@ local function key(k: string, _: string?, mods: any)
         return
     end
     if k == "Escape" then
+        if g.untracked(function() return settings.open.value end) then
+            settings.close()
+            return
+        end
         if canvas.drop_text() then return end
         if g.untracked(function() return doc.selected.value end) ~= 0 then doc.selected.value = 0 else canvas.fit() end
         return
@@ -101,7 +125,7 @@ local warned = false
 local function close()
     canvas.finish_text()
     if doc.is_saved() or warned then
-        g.quit()
+        leave()
         return
     end
     warned = true
@@ -109,12 +133,14 @@ local function close()
     g.after(look.NOTE, function() warned = false end)
 end
 
+local settings_cell, settings_button = settings.new()
+
 return g.window {
     title = if name ~= "" then name else "Stigma",
     app_id = "dev.akusen.stigma",
     width = 1100,
     height = 750,
-    min = { 400, 360 },
+    min = { 480, 360 },
     on_close = close,
     g.capsule {
         id = "window",
@@ -139,6 +165,8 @@ return g.window {
         },
         tools.head { on_copy = copy, on_save = save },
         tools.foot(),
+        settings_button,
+        settings_cell,
         tools.notice(),
     },
 }
