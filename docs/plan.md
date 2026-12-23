@@ -32,5 +32,5 @@ Decided with Akusen on 2026-12-23. The suite's screenshot editor
    clicks), the settings cell (close once copied, close once saved; both
    off), the tool, colour and size kept; a copy that outlives the window
    (wl-copy). *Built 2026-12-23*, tried as phase 1.
-4. **Packaging**: `packaging/aur/PKGBUILD` ready; it waits for Akusen's try
-   and a Genoma release with `g.render` (0.1.50).
+4. **Packaging**: GitHub and the AUR, 1.0.0. *Released 2026-12-23*, tried by
+   Akusen, on Genoma 0.1.50.

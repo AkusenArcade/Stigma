@@ -6,7 +6,14 @@ A screenshot editor for Linux, built on [Genoma](https://github.com/AkusenArcade
 The stigma is the part of a flower that receives the pollen: what lands on
 it is what the flower goes on from.
 
-Bioma's screenshot notification opens it with **Edit**. By hand:
+On Arch, from the AUR:
+
+```
+paru -S stigma     # or yay
+```
+
+Bioma's screenshot notification opens it with **Edit**. Or for this user,
+from a clone:
 
 ```
 ./install.sh --here   # ~/.local: stigma and its desktop entry, running from this checkout
