@@ -35,7 +35,7 @@ Needs `genoma` 0.1.50 (`g.render`) and `wl-clipboard`.
 | Ctrl+S | save as `…-edited.png` beside the original, which is never touched |
 | Ctrl+C | copy the picture |
 | Ctrl+Z, Ctrl+Shift+Z | undo, redo |
-| Wheel, 0 | zoom at the pointer, the whole picture again |
+| Wheel, two fingers, 0 | zoom at the pointer or between the fingers, the whole picture again |
 
 The round button with the flower opens the settings: the window closed by
 itself once the picture is copied, or saved. The tool, the colour and the

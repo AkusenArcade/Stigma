@@ -132,6 +132,21 @@ function M.release()
     end
 end
 
+-- Everything as it is now, to be put back whole: a press that turns out to
+-- be the first finger of a pinch was no mark, and leaves no step to undo.
+export type Kept = { state: State, before: { State }, after: { State }, selected: number }
+function M.keep(): Kept
+    return { state = now(), before = table.clone(before), after = table.clone(after), selected = g.untracked(function() return M.selected.value end) }
+end
+function M.put_back(k: Kept)
+    held = nil
+    before, after = k.before, k.after
+    M.drawing.value = nil
+    M.state.value = k.state
+    M.selected.value = k.selected
+    told()
+end
+
 function M.crop(c: Crop?) set({ marks = now().marks, crop = c }) end
 
 -- The next number a step takes.

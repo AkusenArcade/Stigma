@@ -71,21 +71,26 @@ function M.fit()
     zoom.value = 1
     pan.value = { x = 0, y = 0 }
 end
-function M.zoom_by(by: number, x: number?, y: number?)
-    local a = g.untracked(function() return area.value end)
-    local ax, ay = x or a.w / 2, y or a.h / 2
-    local px, py = to_picture(ax, ay)
-    local to = math.clamp(g.untracked(function() return zoom.value end) * by, 1, 16 / g.untracked(fitted))
+-- Zoomed to `to`, the picture's point (`px`, `py`) under (`ax`, `ay`).
+local function zoom_to(to: number, ax: number, ay: number, px: number, py: number)
+    to = math.clamp(to, 1, 16 / g.untracked(fitted))
     if to <= 1.001 then
         M.fit()
         return
     end
     zoom.value = to
-    -- What was under the pointer stays under it.
     local ox, oy = g.untracked(origin)
     local c, s = g.untracked(M.kept), g.untracked(M.scale)
     local p = g.untracked(function() return pan.value end)
     pan.value = { x = p.x + ax - (ox + (px - c.x) * s), y = p.y + ay - (oy + (py - c.y) * s) }
+end
+
+function M.zoom_by(by: number, x: number?, y: number?)
+    local a = g.untracked(function() return area.value end)
+    local ax, ay = x or a.w / 2, y or a.h / 2
+    -- What was under the pointer stays under it.
+    local px, py = to_picture(ax, ay)
+    zoom_to(g.untracked(function() return zoom.value end) * by, ax, ay, px, py)
 end
 
 function M.choose_tool(name: string)
@@ -239,6 +244,45 @@ function M.press(x: number, y: number)
     end
 end
 
+-- A finger down: a mark, or the first of the two of a pinch. Until it is
+-- known which, what there was is kept.
+local touched: { [string]: any }? = nil
+function M.touch(x: number, y: number)
+    local typing = g.untracked(function() return M.typing.value ~= nil end)
+    touched = nil
+    -- A text ended by the touch is ended, whatever comes next.
+    if typing then M.finish_text() end
+    touched = g.untracked(function()
+        return { doc = doc.keep(), zoom = zoom.value, pan = pan.value, colour = M.colour.value, size = M.size.value }
+    end)
+    if not typing then M.press(x, y) end
+end
+
+-- Two fingers, on the screen or the touchpad: closer or further, and moved
+-- with them. What was between them stays there.
+local pinching: { zoom: number, x: number, y: number }? = nil
+function M.pinch(k: number, phase: string, x: number, y: number)
+    if phase == "begin" then
+        local was = touched
+        touched = nil
+        if was then
+            from, moving, sizing = nil, 0, nil
+            choosing.value = nil
+            M.typing.value = nil
+            typed.value = ""
+            doc.put_back(was.doc)
+            zoom.value, pan.value = was.zoom, was.pan
+            M.colour.value, M.size.value = was.colour, was.size
+        end
+        local px, py = to_picture(x, y)
+        pinching = { zoom = g.untracked(function() return zoom.value end), x = px, y = py }
+    elseif phase == "update" and pinching then
+        zoom_to(pinching.zoom * k, x, y, pinching.x, pinching.y)
+    else
+        pinching = nil
+    end
+end
+
 function M.drag(x: number, y: number)
     local start = from
     if not start then return end
@@ -277,6 +321,8 @@ function M.drag(x: number, y: number)
 end
 
 function M.release()
+    -- The second finger's pinch comes with this release, or never.
+    if touched then g.after(0, function() touched = nil end) end
     if moving ~= 0 then doc.release() end
     moving = 0
     sizing = nil
@@ -442,8 +488,9 @@ function M.new(): any
         clip = true,
         cursor = function() return if M.tool.value == "select" then "default" elseif M.tool.value == "text" then "text" else "crosshair" end,
         on_move = function(x: number, y: number) pointer = { x = x, y = y } end,
-        on_press = function(button: number, x: number, y: number)
-            if button == 272 then M.press(x, y)
+        on_press = function(button: number, x: number, y: number, touch: boolean)
+            if button == 272 and touch then M.touch(x, y)
+            elseif button == 272 then M.press(x, y)
             elseif button == 274 then grabbed = { x = x, y = y, pan = g.untracked(function() return pan.value end) } end
         end,
         on_drag = function(x: number, y: number)
@@ -470,6 +517,7 @@ function M.new(): any
             end
             return true
         end,
+        on_pinch = function(k: number, _: number, phase: string, x: number, y: number) M.pinch(k, phase, x, y) end,
         g.box {
             id = "sheet",
             overlay = true,
