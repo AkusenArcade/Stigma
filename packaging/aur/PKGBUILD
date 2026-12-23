@@ -10,8 +10,7 @@ license=('MIT')
 # copied picture once the window is closed.
 depends=('genoma>=0.1.50' 'wl-clipboard' 'hicolor-icon-theme')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-# Filled in at the release, from the tag's tarball (updpkgsums).
-sha256sums=('SKIP')
+sha256sums=('70ea66a8da7c26b17c0ee6015d86eea2e2b6907928136e75129a764fd528aa1d')
 
 package() {
   cd "Stigma-$pkgver"
