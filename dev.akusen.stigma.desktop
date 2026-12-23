@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Stigma
+GenericName=Screenshot editor
+Comment=Mark up, hide and crop a screenshot, in Bioma's style
+Exec=stigma %f
+Icon=dev.akusen.stigma
+Terminal=false
+Categories=Graphics;2DGraphics;
+Keywords=screenshot;annotate;arrow;blur;redact;crop;markup;editor;
+StartupWMClass=dev.akusen.stigma
+StartupNotify=true
+MimeType=image/png;image/jpeg;image/webp;

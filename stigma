@@ -1,0 +1,18 @@
+#!/bin/sh
+# Opens Stigma on a picture: the Genoma app in STIGMA_DIR (the package's by
+# default).
+#
+#   stigma <file>        a path or a file:// URI; each file its own window
+#
+# GENOMA names another genoma to run it with.
+dir="${STIGMA_DIR:-/usr/share/stigma}"
+run="${GENOMA:-genoma}"
+a="${1:-}"
+case "$a" in
+    file://*)
+        a=$(printf '%s' "${a#file://}" | sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')
+        a=$(printf '%b' "$a") ;;
+    /*|"") ;;
+    *) a="$PWD/$a" ;;
+esac
+GENOMA_IPC="stigma-$$" STIGMA_OPEN="$a" exec "$run" "$dir"
