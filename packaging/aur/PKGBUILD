@@ -8,7 +8,7 @@ url="https://github.com/AkusenArcade/Stigma"
 license=('MIT')
 # genoma draws the window and writes the picture (g.render); wl-copy keeps a
 # copied picture once the window is closed.
-depends=('genoma>=0.1.50' 'wl-clipboard' 'hicolor-icon-theme')
+depends=('genoma>=0.1.65' 'wl-clipboard' 'hicolor-icon-theme')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('9f0a5c4fe143340807025d4d3746ea48dbe6d3313d06714ccbdacf4ac6e697fc')
 
