@@ -20,7 +20,7 @@ from a clone:
 stigma <file>
 ```
 
-Needs `genoma` 0.1.50 (`g.render`) and `wl-clipboard`.
+Needs `genoma` 0.1.65 (`g.render`) and `wl-clipboard`.
 
 ## Use
 
